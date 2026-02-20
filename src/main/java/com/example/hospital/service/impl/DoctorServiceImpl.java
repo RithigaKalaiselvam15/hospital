@@ -3,128 +3,153 @@ package com.example.hospital.service.impl;
 import com.example.hospital.dto.request.DoctorRequestDto;
 import com.example.hospital.dto.response.DoctorResponseDto;
 import com.example.hospital.entity.Doctor;
+import com.example.hospital.enums.DoctorStatus;
 import com.example.hospital.exception.ResourceNotFoundException;
+import com.example.hospital.mapper.DoctorMapper;
 import com.example.hospital.repository.DoctorRepository;
 import com.example.hospital.service.DoctorService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.time.LocalDate;
 
-import java.util.stream.Collectors;
-
-/**
- * Implementation of DoctorService.
- * <p>
- * Handles registration, fetching, listing, and updating of doctors.
- * Maps Doctor entities to DoctorResponseDto for API responses.
- * </p>
- */
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class DoctorServiceImpl implements DoctorService {
+
     private final DoctorRepository doctorRepository;
+    private final DoctorMapper doctorMapper;
 
     /**
-     * Registers a new doctor.
-     * @param requestDTO DoctorRequestDto containing doctor details
-     * @return DoctorResponseDto containing saved doctor details
+     * Register a new doctor. Status defaults to ACTIVE and activeFrom defaults to today.
      */
     @Override
+    @Transactional
     public DoctorResponseDto registerDoctor(DoctorRequestDto requestDTO) {
-        log.info("Registering  doctor:{}", requestDTO.getName());
-        Doctor doctor = mapToEntity(requestDTO);
+        log.info("Registering doctor: {}", requestDTO.getName());
+
+        if (doctorRepository.existsByEmail(requestDTO.getEmail())) {
+            log.error("Doctor email already exists: {}", requestDTO.getEmail());
+            throw new IllegalArgumentException("Doctor email already exists: " + requestDTO.getEmail());
+        }
+
+        Doctor doctor = doctorMapper.toEntity(requestDTO);
+
+
+        if (doctor.getStatus() == null) {
+            doctor.setStatus(DoctorStatus.ACTIVE);
+        }
+        if (doctor.getActiveFrom() == null) {
+            doctor.setActiveFrom(LocalDate.now());
+        }
+        doctor.setActiveUntil(null);
+
         Doctor savedDoctor = doctorRepository.save(doctor);
-        log.info("Doctor registered Successfully with id:{}", savedDoctor.getId());
-        return mapToResponse(savedDoctor);
+        log.info("Doctor registered successfully with id: {}", savedDoctor.getId());
+        return doctorMapper.toDto(savedDoctor);
     }
 
     /**
-     * Retrieves all doctors.
-     * @return list of DoctorResponseDto
+     * Fetch all doctors with pagination.
      */
-
     @Override
-    public List<DoctorResponseDto> getAllDoctors() {
-        log.info("Fetching all doctors");
-        return doctorRepository.findAll().stream().map(this::mapToResponse).collect(Collectors.toList());
+    @Transactional(readOnly = true)
+    public Page<DoctorResponseDto> getAllDoctors(int page, int size) {
+        log.info("Fetching doctors - page: {}, size: {}", page, size);
+        return doctorRepository.findAll(PageRequest.of(page, size)).map(doctorMapper::toDto);
     }
 
     /**
      * Fetch a doctor by ID.
-     * @param id the doctor ID
-     * @return DoctorResponseDto
      */
     @Override
+    @Transactional(readOnly = true)
     public DoctorResponseDto getDoctorById(Long id) {
-        log.info("Fetching doctor with id : {} ", id);
+        log.info("Fetching doctor with id: {}", id);
         Doctor doctor = getDoctorOrThrow(id);
-        return mapToResponse(doctor);
+        return doctorMapper.toDto(doctor);
     }
 
     /**
-     * Updates a doctor's information.
-     * @param id the doctor ID
-     * @param requestDTO DoctorRequestDto containing updated details
-     * @return DoctorResponseDto with updated details
+     * Update doctor details (partial updates supported).
      */
-
     @Override
+    @Transactional
     public DoctorResponseDto updateDoctor(Long id, DoctorRequestDto requestDTO) {
-        log.info("Updating doctor with id :{} ", id);
+        log.info("Updating doctor with id: {}", id);
+
         Doctor doctor = getDoctorOrThrow(id);
-        doctor.setName(requestDTO.getName());
-        doctor.setSpecialization(requestDTO.getSpecialization());
-        doctor.setEmail(requestDTO.getEmail());
-        doctor.setPhone(requestDTO.getPhone());
+
+
+        if (requestDTO.getEmail() != null && !requestDTO.getEmail().equals(doctor.getEmail())) {
+            boolean exists = doctorRepository.existsByEmailAndIdNot(requestDTO.getEmail(), id);
+            if (exists) {
+                log.error("Email conflict for doctor id {}: {}", id, requestDTO.getEmail());
+                throw new IllegalArgumentException("Doctor email already exists: " + requestDTO.getEmail());
+            }
+        }
+
+
+        doctorMapper.updateDoctorFromDto(requestDTO, doctor);
+
         Doctor updatedDoctor = doctorRepository.save(doctor);
-        log.info("Doctor updated successfully  with id : {}", id);
-        return mapToResponse(updatedDoctor);
+        log.info("Doctor updated successfully with id: {}", id);
+        return doctorMapper.toDto(updatedDoctor);
     }
 
     /**
-     * Fetch a doctor by ID or throw ResourceNotFoundException.
-     * @param id doctor ID
-     * @return Doctor entity
+     * Update doctor's status (ACTIVE / INACTIVE) and adjust activeFrom / activeUntil accordingly.
      */
+    @Override
+    @Transactional
+    public DoctorResponseDto updateDoctorStatus(Long id, DoctorStatus status) {
+        log.info("Updating status for doctor id: {} to {}", id, status);
 
+        Doctor doctor = getDoctorOrThrow(id);
+
+        doctor.setStatus(status);
+
+        if (status == DoctorStatus.INACTIVE) {
+            doctor.setActiveUntil(LocalDate.now());
+        } else { // ACTIVE
+            doctor.setActiveUntil(null);
+            if (doctor.getActiveFrom() == null) {
+                doctor.setActiveFrom(LocalDate.now());
+            }
+        }
+
+        Doctor updatedDoctor = doctorRepository.save(doctor);
+        log.info("Doctor status updated successfully for id: {}", id);
+        return doctorMapper.toDto(updatedDoctor);
+    }
+
+    /**
+     * Helper method to fetch doctor or throw exception.
+     */
     private Doctor getDoctorOrThrow(Long id) {
         return doctorRepository.findById(id).orElseThrow(() -> {
-            log.error("Doctor not found with id : {} ", id);
-            return new ResourceNotFoundException("Doctor not found with id :" + id);
+            log.error("Doctor not found with id: {}", id);
+            return new ResourceNotFoundException("Doctor not found with id: " + id);
         });
     }
 
     /**
-     * Maps DoctorRequestDto to Doctor entity.
-     * @param dto DoctorRequestDto
-     * @return Doctor entity
+     * Utility method to check if doctor is currently active (can be used in appointment booking).
      */
-    private Doctor mapToEntity(DoctorRequestDto dto) {
-        Doctor doctor = new Doctor();
-        doctor.setName(dto.getName());
-        doctor.setSpecialization(dto.getSpecialization());
-        doctor.setEmail(dto.getEmail());
-        doctor.setPhone(dto.getPhone());
-        return doctor;
+    public boolean isDoctorActive(Long doctorId) {
+        Doctor doctor = getDoctorOrThrow(doctorId);
+        boolean active = doctor.getStatus() == DoctorStatus.ACTIVE && (doctor.getActiveUntil() == null || !LocalDate.now().isAfter(doctor.getActiveUntil()));
+        if (!active) {
+            log.warn("Doctor id={} is not active today (status={}, activeUntil={})", doctorId, doctor.getStatus(), doctor.getActiveUntil());
+        }
+        return active;
     }
-
-    /**
-     * Maps Doctor entity to DoctorResponseDto.
-     * @param doctor Doctor entity
-     * @return DoctorResponseDto
-     */
-
-    private DoctorResponseDto mapToResponse(Doctor doctor) {
-        return DoctorResponseDto.builder().id(doctor.getId()).name(doctor.getName()).specialization(doctor.getSpecialization()).email(doctor.getEmail()).phone(doctor.getPhone()).build();
-
-    }
-
-
 }
-
 
 
 

@@ -5,13 +5,11 @@ import com.example.hospital.dto.response.PatientResponseDto;
 import com.example.hospital.service.PatientService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 /**
  * Controller for managing patient-related operations.
@@ -20,13 +18,13 @@ import java.util.List;
  * list all patients, and update patient information.
  * </p>
  */
-
+@Slf4j
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/patient-api")
 @RequiredArgsConstructor
 public class PatientController {
 
-    private static final Logger log = LoggerFactory.getLogger(PatientController.class);
+
     private final PatientService patientService;
 
     /**
@@ -49,10 +47,9 @@ public class PatientController {
      * @return List of PatientResponseDto with HTTP status 200 (OK)
      */
 
-    @GetMapping("/patients/all")
-    public ResponseEntity<List<PatientResponseDto>> getAllPatients() {
-        log.info("API call : Get all patients ");
-        return ResponseEntity.ok(patientService.findAll());
+    @GetMapping("/patients")
+    public ResponseEntity<Page<PatientResponseDto>> getAllPatients(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(patientService.findAll(page, size));
     }
 
     /**
@@ -76,7 +73,6 @@ public class PatientController {
      * @return PatientResponseDto of the updated patient with HTTP status 200 (OK)
      */
     @PutMapping("/patient/update/{id}")
-
     public ResponseEntity<PatientResponseDto> updatePatient(@PathVariable Long id, @Valid @RequestBody PatientRequestDto request) {
         log.info("Api call : Update patient with id {}", id);
         return ResponseEntity.ok(patientService.modify(id, request));

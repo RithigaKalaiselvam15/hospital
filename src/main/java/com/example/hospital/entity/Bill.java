@@ -54,6 +54,6 @@ public class Bill {
      * Appointment associated with this bill.
      */
     @OneToOne
-    @JoinColumn(name = "appointment_id")
+    @JoinColumn(name = "appointment_id", unique = true)
     private Appointment appointment;
 }

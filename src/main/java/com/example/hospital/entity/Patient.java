@@ -28,6 +28,7 @@ public class Patient {
     /**
      * Email address of the patient.
      */
+    @Column(name = "email", nullable = false, unique = true)
     private String email;
     /**
      * Contact phone number of the patient.

@@ -2,8 +2,7 @@ package com.example.hospital.service;
 
 import com.example.hospital.dto.request.BillRequestDto;
 import com.example.hospital.dto.response.BillResponseDto;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
 
 /**
  * Service interface for managing Bills.
@@ -26,7 +25,7 @@ public interface BillService {
      * @param patientId ID of the patient
      * @return List of BillResponseDto for the patient
      */
-    List<BillResponseDto> getBillsByPatient(Long patientId);
+    Page<BillResponseDto> getBillsByPatient(Long patientId, int page, int size);
 
     /**
      * Fetch a bill by its ID.

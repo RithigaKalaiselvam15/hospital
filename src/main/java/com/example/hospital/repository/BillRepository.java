@@ -1,9 +1,9 @@
 package com.example.hospital.repository;
 
 import com.example.hospital.entity.Bill;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-
-import java.util.List;
 
 /**
  * Repository interface for managing Bill entities.
@@ -16,9 +16,24 @@ import java.util.List;
 public interface BillRepository extends JpaRepository<Bill, Long> {
     /**
      * Fetches all bills associated with a specific patient.
+     *
      * @param patientId the ID of the patient
      * @return a list of bills for the given patient
      */
-    List<Bill> findByPatientId(Long patientId);
+    Page<Bill> findByPatientId(Long patientId, Pageable pageable);
+
+    /**
+     * Checks whether a bill exists for a specific appointment.
+     *
+     * <p>
+     * This is typically used to prevent duplicate bill generation
+     * for the same appointment.
+     * </p>
+     *
+     * @param appointmentId the unique identifier of the appointment
+     * @return {@code true} if a bill already exists for the given appointment,
+     * otherwise {@code false}
+     */
+    boolean existsByAppointmentId(Long appointmentId);
 
 }

@@ -2,6 +2,7 @@ package com.example.hospital.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -34,6 +35,7 @@ public class AppointmentRequestDto {
      * Date of the appointment.
      */
     @NotNull(message = "Appointment date is required")
+    @FutureOrPresent(message = "Appointment date must be today or future")
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate appointmentDate;
     /**

@@ -5,11 +5,13 @@ import com.example.hospital.dto.response.AppointmentResponseDto;
 import com.example.hospital.service.AppointmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 /**
  * Controller for managing hospital appointments.
@@ -20,7 +22,7 @@ import java.util.List;
  */
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/Appointment-api")
 @RequiredArgsConstructor
 public class AppointmentController {
 
@@ -59,9 +61,10 @@ public class AppointmentController {
 
 
     @GetMapping("/appointments/all")
-    public ResponseEntity<List<AppointmentResponseDto>> getAllAppointments() {
-        return ResponseEntity.ok(appointmentService.listAppointments());
+    public ResponseEntity<Page<AppointmentResponseDto>> getAllAppointments(@ParameterObject Pageable pageable) {
+        return ResponseEntity.ok(appointmentService.listAppointments(pageable));
     }
+
 
     /**
      * Retrieve all appointments for a specific patient.
@@ -71,9 +74,11 @@ public class AppointmentController {
      */
 
     @GetMapping("/appointment/patient/{patientId}")
-    public ResponseEntity<List<AppointmentResponseDto>> getPatientAppointments(@PathVariable Long patientId) {
-        return ResponseEntity.ok(appointmentService.getAppointmentsByPatient(patientId));
+    public ResponseEntity<Page<AppointmentResponseDto>> getPatientAppointments(@PathVariable Long patientId, @ParameterObject Pageable pageable) {
+
+        return ResponseEntity.ok(appointmentService.getAppointmentsByPatient(patientId, pageable));
     }
+
 
     /**
      * Retrieve all scheduled appointments.
@@ -82,8 +87,9 @@ public class AppointmentController {
      */
 
     @GetMapping("/appointments/status/scheduled")
-    public ResponseEntity<List<AppointmentResponseDto>> getScheduledAppointments() {
-        return ResponseEntity.ok(appointmentService.getScheduledAppointments());
+    public ResponseEntity<Page<AppointmentResponseDto>> getScheduledAppointments(@ParameterObject Pageable pageable) {
+
+        return ResponseEntity.ok(appointmentService.getScheduledAppointments(pageable));
     }
 
     /**
@@ -93,9 +99,11 @@ public class AppointmentController {
      */
 
     @GetMapping("/appointments/status/cancelled")
-    public ResponseEntity<List<AppointmentResponseDto>> getCancelledAppointments() {
-        return ResponseEntity.ok(appointmentService.getCancelledAppointments());
+    public ResponseEntity<Page<AppointmentResponseDto>> getCancelledAppointments(@ParameterObject Pageable pageable) {
+
+        return ResponseEntity.ok(appointmentService.getCancelledAppointments(pageable));
     }
+
 
     /**
      * Cancel an appointment by its ID.
@@ -109,5 +117,18 @@ public class AppointmentController {
         appointmentService.cancelAppointment(id);
         return ResponseEntity.ok("Appointment cancelled successfully");
     }
+
+    @PatchMapping("/appointment/complete/{id}")
+    public ResponseEntity<String> completeAppointment(@PathVariable Long id) {
+        appointmentService.completeAppointment(id);
+        return ResponseEntity.ok("Appointment marked as completed");
+    }
+
+    @GetMapping("/appointments/status/completed")
+    public ResponseEntity<Page<AppointmentResponseDto>> getCompletedAppointments(@ParameterObject Pageable pageable) {
+        return ResponseEntity.ok(appointmentService.getCompletedAppointments(pageable));
+    }
+
+
 }
 

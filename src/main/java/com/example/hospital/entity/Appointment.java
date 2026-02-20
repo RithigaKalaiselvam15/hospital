@@ -1,5 +1,8 @@
 package com.example.hospital.entity;
 
+import com.example.hospital.enums.AppointmentStatus;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -47,7 +50,10 @@ public class Appointment {
     /**
      * Status of the appointment (e.g., Scheduled, Cancelled, Completed).
      */
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AppointmentStatus status = AppointmentStatus.SCHEDULED;
+
     @Column(name = "patient_name")
     /**
      * Redundant field to store patient's name for faster DTO mapping.

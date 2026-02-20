@@ -1,5 +1,6 @@
 package com.example.hospital.dto.response;
 
+import com.example.hospital.enums.DoctorStatus;
 import lombok.Builder;
 import lombok.Data;
 
@@ -32,5 +33,6 @@ public class DoctorResponseDto {
      * Contact phone number of the doctor.
      */
     private String phone;
+    private DoctorStatus status;
 
 }

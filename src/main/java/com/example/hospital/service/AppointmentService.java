@@ -2,8 +2,8 @@ package com.example.hospital.service;
 
 import com.example.hospital.dto.request.AppointmentRequestDto;
 import com.example.hospital.dto.response.AppointmentResponseDto;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Service interface for managing Appointments.
@@ -31,21 +31,22 @@ public interface AppointmentService {
      *
      * @return List of AppointmentResponseDto
      */
-    List<AppointmentResponseDto> listAppointments();
+
+    Page<AppointmentResponseDto> listAppointments(Pageable pageable);
 
     /**
      * Fetch all appointments with status "SCHEDULED".
      *
      * @return List of scheduled AppointmentResponseDto
      */
-    List<AppointmentResponseDto> getScheduledAppointments();
+    Page<AppointmentResponseDto> getScheduledAppointments(Pageable pageable);
 
     /**
      * Fetch all appointments with status "CANCELLED".
      *
      * @return List of cancelled AppointmentResponseDto
      */
-    List<AppointmentResponseDto> getCancelledAppointments();
+    Page<AppointmentResponseDto> getCancelledAppointments(Pageable pageable);
 
     /**
      * Fetch all appointments for a specific patient.
@@ -54,7 +55,7 @@ public interface AppointmentService {
      * @return List of AppointmentResponseDto for the patient
      */
 
-    List<AppointmentResponseDto> getAppointmentsByPatient(Long patientId);
+    Page<AppointmentResponseDto> getAppointmentsByPatient(Long patientId, Pageable pageable);
 
     /**
      * Cancel an appointment by its ID.
@@ -62,5 +63,10 @@ public interface AppointmentService {
      * @param id appointment ID to cancel
      */
     void cancelAppointment(Long id);
+
+    void completeAppointment(Long id);
+
+    Page<AppointmentResponseDto> getCompletedAppointments(Pageable pageable);
+
 
 }

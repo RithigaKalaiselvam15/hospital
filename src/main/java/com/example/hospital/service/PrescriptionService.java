@@ -2,8 +2,7 @@ package com.example.hospital.service;
 
 import com.example.hospital.dto.request.PrescriptionRequestDto;
 import com.example.hospital.dto.response.PrescriptionResponseDto;
-
-import java.util.List;
+import org.springframework.data.domain.Page;
 
 /**
  * Service interface for managing Prescriptions.
@@ -32,7 +31,7 @@ public interface PrescriptionService {
      *
      * @return List of PrescriptionResponseDto for all prescriptions
      */
-    List<PrescriptionResponseDto> getAllPrescriptions();
+    Page<PrescriptionResponseDto> getAllPrescriptions(int page, int size);
 
     /**
      * Fetch all prescriptions for a specific patient.
@@ -40,7 +39,7 @@ public interface PrescriptionService {
      * @param patientId ID of the patient
      * @return List of PrescriptionResponseDto for the given patient
      */
-    List<PrescriptionResponseDto> getPrescriptionByPatient(Long patientId);
+    Page<PrescriptionResponseDto> getPrescriptionByPatient(Long patientId, int page, int size);
 
     /**
      * Fetch all prescriptions created by a specific doctor.
@@ -48,6 +47,7 @@ public interface PrescriptionService {
      * @param doctorId ID of the doctor
      * @return List of PrescriptionResponseDto for the given doctor
      */
-    List<PrescriptionResponseDto> getAllPrescriptionByDoctor(Long doctorId);
-
+    Page<PrescriptionResponseDto> getAllPrescriptionByDoctor(Long doctorId, int page, int size);
 }
+
+

@@ -6,11 +6,11 @@ import com.example.hospital.service.BillService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 /**
  * Controller for managing patient bills.
@@ -22,7 +22,7 @@ import java.util.List;
 
 @Slf4j
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/Bill-api")
 @RequiredArgsConstructor
 public class BillController {
     private final BillService billService;
@@ -49,13 +49,21 @@ public class BillController {
      * @return List of BillResponseDto for the patient with HTTP status 200 (OK)
      */
 
+
     @GetMapping("/bill/patient/{patientId}")
-    public ResponseEntity<List<BillResponseDto>> getBillsByPatient(@PathVariable Long patientId) {
-        log.info("API Call : Get Bills by patientId ={}", patientId);
-        List<BillResponseDto> bills = billService.getBillsByPatient(patientId);
-        log.info("Total bills found for patientId={}: {}", patientId, bills.size());
+    public ResponseEntity<Page<BillResponseDto>> getBillsByPatient(
+            @PathVariable Long patientId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        log.info("API Call : Get Bills by patientId={}, page={}, size={}", patientId, page, size);
+
+        Page<BillResponseDto> bills =
+                billService.getBillsByPatient(patientId, page, size);
+
         return ResponseEntity.ok(bills);
     }
+
 
     /**
      * Retrieve a specific bill by its ID.

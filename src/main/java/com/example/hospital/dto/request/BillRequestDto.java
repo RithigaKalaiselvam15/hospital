@@ -21,6 +21,7 @@ public class BillRequestDto {
     /**
      * ID of the appointment associated with the bill.
      */
+
     @NotNull(message = "AppointmentId is required")
     private Long appointmentId;
     /**

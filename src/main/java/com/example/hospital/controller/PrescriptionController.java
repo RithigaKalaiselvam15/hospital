@@ -6,11 +6,11 @@ import com.example.hospital.service.PrescriptionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 /**
  * Controller for managing prescriptions in the hospital system.
@@ -22,7 +22,7 @@ import java.util.List;
 
 @Slf4j
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/prescription-api")
 @RequiredArgsConstructor
 public class PrescriptionController {
     private final PrescriptionService prescriptionService;
@@ -53,7 +53,7 @@ public class PrescriptionController {
         log.info("Get Prescription API called with id :{}", id);
         PrescriptionResponseDto response = prescriptionService.getPrescriptionById(id);
         log.info("Prescription fetched successfully with id : {}", id);
-        return ResponseEntity.ok(prescriptionService.getPrescriptionById(id));
+        return ResponseEntity.ok(response);
     }
 
     /**
@@ -63,11 +63,10 @@ public class PrescriptionController {
      */
 
     @GetMapping("/prescriptions/all")
-    public ResponseEntity<List<PrescriptionResponseDto>> getAllPrescriptions() {
-        log.info("Get All Prescription API called");
-        List<PrescriptionResponseDto> list = prescriptionService.getAllPrescriptions();
-        log.info("Total prescriptions found:{}", list.size());
-        return ResponseEntity.ok(list);
+    public ResponseEntity<Page<PrescriptionResponseDto>> getAllPrescriptions(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+
+        Page<PrescriptionResponseDto> prescriptions = prescriptionService.getAllPrescriptions(page, size);
+        return ResponseEntity.ok(prescriptions);
     }
 
     /**
@@ -78,11 +77,10 @@ public class PrescriptionController {
      */
 
     @GetMapping("/prescription/patient/{patientId}")
-    public ResponseEntity<List<PrescriptionResponseDto>> getPrescriptionByPatient(@PathVariable Long patientId) {
-        log.info("Get  Prescription  by patient API called with patientId:{}", patientId);
-        List<PrescriptionResponseDto> list = prescriptionService.getPrescriptionByPatient(patientId);
-        log.info("Total prescriptions found for Patient{}:{}", patientId, list.size());
-        return ResponseEntity.ok(list);
+    public ResponseEntity<Page<PrescriptionResponseDto>> getPrescriptionByPatient(@PathVariable Long patientId, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+
+        Page<PrescriptionResponseDto> prescriptions = prescriptionService.getPrescriptionByPatient(patientId, page, size);
+        return ResponseEntity.ok(prescriptions);
     }
 
     /**
@@ -93,10 +91,9 @@ public class PrescriptionController {
      */
 
     @GetMapping("/prescription/doctor/{doctorId}")
-    public ResponseEntity<List<PrescriptionResponseDto>> getPrescriptionByDoctor(@PathVariable Long doctorId) {
-        log.info("Get Prescription  by doctor API called with doctorId:{}", doctorId);
-        List<PrescriptionResponseDto> list = prescriptionService.getAllPrescriptionByDoctor(doctorId);
-        log.info("Total prescriptions found for doctor{}:{}", doctorId, list.size());
-        return ResponseEntity.ok(list);
+    public ResponseEntity<Page<PrescriptionResponseDto>> getPrescriptionByDoctor(@PathVariable Long doctorId, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+
+        Page<PrescriptionResponseDto> prescriptions = prescriptionService.getAllPrescriptionByDoctor(doctorId, page, size);
+        return ResponseEntity.ok(prescriptions);
     }
 }

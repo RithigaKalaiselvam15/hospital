@@ -1,9 +1,9 @@
 package com.example.hospital.service;
 
-import java.util.List;
-
 import com.example.hospital.dto.request.DoctorRequestDto;
 import com.example.hospital.dto.response.DoctorResponseDto;
+import com.example.hospital.enums.DoctorStatus;
+import org.springframework.data.domain.Page;
 
 /**
  * Service interface for managing Doctors.
@@ -23,7 +23,8 @@ public interface DoctorService {
      *
      * @return List of DoctorResponseDto for all doctors
      */
-    List<DoctorResponseDto> getAllDoctors();
+
+    Page<DoctorResponseDto> getAllDoctors(int page, int size);
 
     /**
      * Fetch a doctor by their ID.
@@ -41,5 +42,10 @@ public interface DoctorService {
      * @return DoctorResponseDto of the updated doctor
      */
     DoctorResponseDto updateDoctor(Long id, DoctorRequestDto dto);
+
+    DoctorResponseDto updateDoctorStatus(Long id, DoctorStatus status);
+
+    boolean isDoctorActive(Long doctorId);
+
 
 }

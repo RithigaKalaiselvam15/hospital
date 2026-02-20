@@ -5,170 +5,168 @@ import com.example.hospital.dto.response.AppointmentResponseDto;
 import com.example.hospital.entity.Appointment;
 import com.example.hospital.entity.Doctor;
 import com.example.hospital.entity.Patient;
+import com.example.hospital.enums.AppointmentStatus;
 import com.example.hospital.exception.ResourceNotFoundException;
-import com.example.hospital.repository.AppointmentRepository;
-import com.example.hospital.repository.DoctorRepository;
-import com.example.hospital.repository.PatientRepository;
+import com.example.hospital.mapper.AppointmentMapper;
+import com.example.hospital.repository.*;
 import com.example.hospital.service.AppointmentService;
+import com.example.hospital.service.DoctorService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-import java.util.stream.Collectors;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
-/**
- * Implementation of AppointmentService.
- * <p>
- * Handles scheduling, fetching, listing, and cancelling appointments.
- * Maps Appointment entities to AppointmentResponseDto for API responses.
- * </p>
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AppointmentServiceImpl implements AppointmentService {
+
     private final AppointmentRepository appointmentRepository;
     private final PatientRepository patientRepository;
     private final DoctorRepository doctorRepository;
+    private final PrescriptionRepository prescriptionRepository;
+    private final BillRepository billRepository;
+    private final AppointmentMapper appointmentMapper;
+    private final DoctorService doctorService;
 
     /**
      * Schedule a new appointment.
-     * Checks if patient and doctor exist and ensures doctor is available.
-     * @param request the appointment request DTO
-     * @return AppointmentResponseDto with saved appointment details
      */
     @Override
+    @Transactional
     public AppointmentResponseDto scheduleAppointment(AppointmentRequestDto request) {
-        log.info("Scheduling appointment -> patientId={},doctorId={}", request.getPatientId(), request.getDoctorId());
-        Patient patient = patientRepository.findById(request.getPatientId()).orElseThrow(() -> {
-            log.error("Patient not found : {}", request.getPatientId());
-            return new ResourceNotFoundException("Patient not found with id " + request.getPatientId());
-        });
+        log.info("Scheduling appointment -> patientId={}, doctorId={}", request.getPatientId(), request.getDoctorId());
 
-        Doctor doctor = doctorRepository.findById(request.getDoctorId()).orElseThrow(() -> {
-            log.error("Doctor not found : {}", request.getDoctorId());
-            return new ResourceNotFoundException("Doctor not found with id " + request.getDoctorId());
-        });
-        boolean exists = appointmentRepository.existsByDoctorIdAndAppointmentDateAndAppointmentTime(request.getDoctorId(), request.getAppointmentDate(), request.getAppointmentTime());
+        Patient patient = patientRepository.findById(request.getPatientId()).orElseThrow(() -> new ResourceNotFoundException("Patient not found with id " + request.getPatientId()));
 
-        if (exists) {
-            log.error("Doctor already has an appointment at this time");
+        Doctor doctor = doctorRepository.findById(request.getDoctorId()).orElseThrow(() -> new ResourceNotFoundException("Doctor not found with id " + request.getDoctorId()));
+
+        if (!doctorService.isDoctorActive(doctor.getId())) {
+            log.error("Doctor id={} is currently inactive", doctor.getId());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot schedule appointment: Doctor is currently inactive or not available");
+        }
+
+        if (request.getAppointmentDate().isBefore(LocalDate.now()) || (request.getAppointmentDate().isEqual(LocalDate.now()) && request.getAppointmentTime().isBefore(LocalTime.now()))) {
+            log.error("Cannot schedule appointment in the past for patientId={}, doctorId={}", request.getPatientId(), request.getDoctorId());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Appointment cannot be in the past");
+        }
+
+        if (appointmentRepository.existsByDoctorIdAndAppointmentDateAndAppointmentTime(doctor.getId(), request.getAppointmentDate(), request.getAppointmentTime())) {
+            log.error("Cannot schedule appointment: Doctor id={} already has an appointment on {} at {}", doctor.getId(), request.getAppointmentDate(), request.getAppointmentTime());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Doctor is not available at this time");
         }
+
+        if (appointmentRepository.existsByPatientIdAndAppointmentDateAndAppointmentTime(patient.getId(), request.getAppointmentDate(), request.getAppointmentTime())) {
+            log.error("Cannot schedule appointment: Patient id={} already has an appointment on {} at {}", patient.getId(), request.getAppointmentDate(), request.getAppointmentTime());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Patient already has an appointment at this time");
+        }
+
 
         Appointment appointment = new Appointment();
         appointment.setPatient(patient);
         appointment.setDoctor(doctor);
         appointment.setAppointmentDate(request.getAppointmentDate());
         appointment.setAppointmentTime(request.getAppointmentTime());
-        appointment.setStatus("SCHEDULED");
         appointment.setPatientName(patient.getName());
         appointment.setDoctorName(doctor.getName());
         appointment.setDoctorSpecialization(doctor.getSpecialization());
+        appointment.setStatus(AppointmentStatus.SCHEDULED);
 
         Appointment saved = appointmentRepository.save(appointment);
-
-        log.info("Appointment successfully scheduled with id={}", saved.getId());
-        return mapToResponse(saved);
+        log.info("Appointment scheduled successfully with id={}", saved.getId());
+        return appointmentMapper.toDto(saved);
     }
 
-    /**
-     * Fetch an appointment by ID.
-     * @param id the appointment ID
-     * @return AppointmentResponseDto
-     */
     @Override
+    @Transactional(readOnly = true)
     public AppointmentResponseDto findAppointment(Long id) {
-        log.info("Fetching appointment id = {}", id);
-        Appointment appointment = appointmentRepository.findById(id).orElseThrow(() -> {
-            log.error("Apppointment not found  id ={}", id);
-            return new ResourceNotFoundException("Appointment not found with id " + id);
-        });
-
-        return mapToResponse(appointment);
-
-
+        Appointment appointment = appointmentRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Appointment not found with id " + id));
+        return appointmentMapper.toDto(appointment);
     }
 
-    /**
-     * List all appointments.
-     * @return list of AppointmentResponseDto
-     */
-
     @Override
-    public List<AppointmentResponseDto> listAppointments() {
-        log.info("Fetching all appointments");
-        return appointmentRepository.findAll().stream().map(this::mapToResponse).collect(Collectors.toList());
+    @Transactional(readOnly = true)
+    public Page<AppointmentResponseDto> listAppointments(Pageable pageable) {
+        return appointmentRepository.findAll(pageable).map(appointmentMapper::toDto);
     }
 
-    /**
-     * Fetch all appointments for a specific patient.
-     * @param patientId the patient ID
-     * @return list of AppointmentResponseDto
-     */
-
     @Override
-    public List<AppointmentResponseDto> getAppointmentsByPatient(Long patientId) {
-        log.info("Fetching appointment history for patientId={}", patientId);
-        return appointmentRepository.findByPatientId(patientId).stream().map(this::mapToResponse).collect(Collectors.toList());
+    @Transactional(readOnly = true)
+    public Page<AppointmentResponseDto> getAppointmentsByPatient(Long patientId, Pageable pageable) {
+        return appointmentRepository.findByPatientId(patientId, pageable).map(appointmentMapper::toDto);
     }
 
-    /**
-     * Fetch all scheduled appointments.
-     * @return list of AppointmentResponseDto
-     */
     @Override
-    public List<AppointmentResponseDto> getScheduledAppointments() {
-        log.info("Fetching all scheduled appointments");
-        return appointmentRepository.findByStatus("SCHEDULED").stream().map(this::mapToResponse).collect(Collectors.toList());
+    @Transactional(readOnly = true)
+    public Page<AppointmentResponseDto> getScheduledAppointments(Pageable pageable) {
+        return appointmentRepository.findByStatus(AppointmentStatus.SCHEDULED, pageable).map(appointmentMapper::toDto);
     }
 
-    /**
-     * Fetch all cancelled appointments.
-     * @return list of AppointmentResponseDto
-     */
-
     @Override
-    public List<AppointmentResponseDto> getCancelledAppointments() {
-        log.info("Fetching all cancelled appointments");
-        return appointmentRepository.findByStatus("CANCELLED").stream().map(this::mapToResponse).collect(Collectors.toList());
+    @Transactional(readOnly = true)
+    public Page<AppointmentResponseDto> getCancelledAppointments(Pageable pageable) {
+        return appointmentRepository.findByStatus(AppointmentStatus.CANCELLED, pageable).map(appointmentMapper::toDto);
     }
 
-    /**
-     * Cancel an appointment by updating its status to "CANCELLED".
-     * @param id the appointment ID
-     */
-
-
     @Override
+    @Transactional
     public void cancelAppointment(Long id) {
-        log.info("Cancelling appointment id = {}", id);
-        Appointment appointment = appointmentRepository.findById(id).orElseThrow(() -> {
-            log.error("Apppointment not found  id ={}", id);
-            return new ResourceNotFoundException("Appointment not found with id " + id);
-        });
+        Appointment appointment = appointmentRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Appointment not found with id " + id));
 
-        appointment.setStatus("CANCELLED");
+        if (appointment.getStatus() == AppointmentStatus.CANCELLED) {
+            log.error("Cannot cancel appointment id={}: already cancelled", id);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Appointment is already cancelled");
+        }
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
+            log.error("Cannot cancel appointment id={}: already completed", id);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Completed appointment cannot be cancelled");
+        }
+        if (prescriptionRepository.existsByAppointmentId(id)) {
+            log.error("Cannot cancel appointment id={}: prescription already generated", id);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel appointment. Prescription already generated.");
+        }
+        if (billRepository.existsByAppointmentId(id)) {
+            log.error("Cannot cancel appointment id={}: bill already generated", id);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot cancel appointment. Bill already generated.");
+        }
+
+        appointment.setStatus(AppointmentStatus.CANCELLED);
         appointmentRepository.save(appointment);
-
-        log.info("Appointment cancelled successfully id={}", id);
     }
 
+    @Override
+    @Transactional
+    public void completeAppointment(Long id) {
+        Appointment appointment = appointmentRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Appointment not found with id " + id));
+        if (appointment.getStatus() == AppointmentStatus.CANCELLED) {
+            log.error("Cannot complete appointment id={}: appointment is cancelled", id);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cancelled appointment cannot be completed");
+        }
 
-    /**
-     * Maps an Appointment entity to AppointmentResponseDto.
-     * @param appointment the Appointment entity
-     * @return mapped AppointmentResponseDto
-     */
-
-    private AppointmentResponseDto mapToResponse(Appointment appointment) {
-        return AppointmentResponseDto.builder().id(appointment.getId()).patientId(appointment.getPatient().getId()).patientName(appointment.getPatient().getName()).doctorId(appointment.getDoctor().getId()).doctorName(appointment.getDoctor().getName()).doctorSpecialization(appointment.getDoctor().getSpecialization()).appointmentDate(appointment.getAppointmentDate()).appointmentTime(appointment.getAppointmentTime()).status(appointment.getStatus()).build();
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
+            log.error("Cannot complete appointment id={}: already completed", id);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Appointment already completed");
+        }
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+        if (appointment.getAppointmentDate().isAfter(today) || (appointment.getAppointmentDate().isEqual(today) && appointment.getAppointmentTime().isAfter(now))) {
+            log.error("Cannot complete appointment id={}: appointment is scheduled in the future ({} {})", id, appointment.getAppointmentDate(), appointment.getAppointmentTime());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot mark appointment as completed. Appointment is scheduled in the future.");
+        }
+        appointment.setStatus(AppointmentStatus.COMPLETED);
+        appointmentRepository.save(appointment);
     }
 
-
+    @Override
+    @Transactional(readOnly = true)
+    public Page<AppointmentResponseDto> getCompletedAppointments(Pageable pageable) {
+        return appointmentRepository.findByStatus(AppointmentStatus.COMPLETED, pageable).map(appointmentMapper::toDto);
+    }
 }
-
-

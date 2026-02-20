@@ -2,17 +2,16 @@ package com.example.hospital.controller;
 
 import com.example.hospital.dto.request.DoctorRequestDto;
 import com.example.hospital.dto.response.DoctorResponseDto;
+import com.example.hospital.enums.DoctorStatus;
 import com.example.hospital.service.DoctorService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-
-import java.util.List;
 
 /**
  * Controller for managing doctor-related operations.
@@ -23,7 +22,7 @@ import java.util.List;
  */
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/doctor-api")
 @RequiredArgsConstructor
 @Slf4j
 public class DoctorController {
@@ -38,6 +37,7 @@ public class DoctorController {
      */
 
     @PostMapping("/doctor/register")
+
     public ResponseEntity<DoctorResponseDto> registerDoctor(@Valid @RequestBody DoctorRequestDto requestDTO) {
         log.info("API CALL -> Register Doctor: {}", requestDTO.getEmail());
 
@@ -67,11 +67,14 @@ public class DoctorController {
      * @return List of DoctorResponseDto with HTTP status 200 (OK)
      */
 
-    @GetMapping("/doctors/all")
-    public ResponseEntity<List<DoctorResponseDto>> getAllDoctors() {
-        log.info("API CALL -> Get All Doctors");
-        List<DoctorResponseDto> doctors = doctorService.getAllDoctors();
-        log.info("Total doctors found={}", doctors.size());
+    @GetMapping("/doctors")
+    public ResponseEntity<Page<DoctorResponseDto>> getAllDoctors(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
+
+        log.info("API CALL -> Get Doctors page={}, size={}", page, size);
+
+        Page<DoctorResponseDto> doctors = doctorService.getAllDoctors(page, size);
+
+        log.info("Total doctors found in page={}", doctors.getNumberOfElements());
         return ResponseEntity.ok(doctors);
     }
 
@@ -84,11 +87,18 @@ public class DoctorController {
      */
 
     @PutMapping("/doctor/update/{id}")
-    public ResponseEntity<DoctorResponseDto> updateDoctor(@Valid @PathVariable Long id, @RequestBody DoctorRequestDto requestDTO) {
+    public ResponseEntity<DoctorResponseDto> updateDoctor(@PathVariable Long id, @Valid @RequestBody DoctorRequestDto requestDTO) {
         log.info("API CALL -> Update Doctor id={}", id);
 
         DoctorResponseDto response = doctorService.updateDoctor(id, requestDTO);
         log.info("Doctor updated successfully id={}", id);
+        return ResponseEntity.ok(response);
+    }
+
+    @PatchMapping("/doctor/{id}/status")
+    public ResponseEntity<DoctorResponseDto> updateDoctorStatus(@PathVariable Long id, @RequestParam DoctorStatus status) {
+
+        DoctorResponseDto response = doctorService.updateDoctorStatus(id, status);
         return ResponseEntity.ok(response);
     }
 

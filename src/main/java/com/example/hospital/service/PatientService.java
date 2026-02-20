@@ -2,8 +2,8 @@ package com.example.hospital.service;
 
 import com.example.hospital.dto.request.PatientRequestDto;
 import com.example.hospital.dto.response.PatientResponseDto;
+import org.springframework.data.domain.Page;
 
-import java.util.List;
 
 /**
  * Service interface for managing Patients.
@@ -24,7 +24,7 @@ public interface PatientService {
      * @return List of PatientResponseDto for all patients
      */
 
-    List<PatientResponseDto> findAll();
+    Page<PatientResponseDto> findAll(int page, int size);
 
     /**
      * Fetch a patient by their ID.

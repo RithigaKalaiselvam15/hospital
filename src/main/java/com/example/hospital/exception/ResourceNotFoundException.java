@@ -12,6 +12,7 @@ public class ResourceNotFoundException extends RuntimeException {
 
     /**
      * Constructs a new ResourceNotFoundException with the specified detail message.
+     *
      * @param message the detail message explaining which resource was not found
      */
     public ResourceNotFoundException(String message) {

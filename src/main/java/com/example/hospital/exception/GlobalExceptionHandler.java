@@ -1,9 +1,12 @@
 package com.example.hospital.exception;
 
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -13,6 +16,9 @@ import java.util.Map;
 
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+
 
 /**
  * Global exception handler for the hospital system.
@@ -21,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
  * structured JSON responses with timestamp, status code, and error details.
  * </p>
  */
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -83,6 +90,7 @@ public class GlobalExceptionHandler {
 
     /**
      * Handles IllegalArgumentException thrown when method arguments are invalid.
+     *
      * @param ex the IllegalArgumentException
      * @return a structured ResponseEntity with BAD_REQUEST status
      */
@@ -97,6 +105,64 @@ public class GlobalExceptionHandler {
 
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
+
+    /**
+     * Handles invalid path variable type (e.g., /api/patient/abc where id should be Long)
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+
+        log.error("Invalid path variable type: {}", ex.getMessage());
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", HttpStatus.BAD_REQUEST.value());
+        response.put("message", "Invalid value for parameter: " + ex.getName() + ". Expected type: " + ex.getRequiredType().getSimpleName());
+
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidJson(HttpMessageNotReadableException ex) {
+
+        log.error("Invalid JSON input: {}", ex.getMessage());
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", HttpStatus.BAD_REQUEST.value());
+
+
+        if (ex.getCause() instanceof InvalidFormatException) {
+            InvalidFormatException ife = (InvalidFormatException) ex.getCause();
+            String fieldName = ife.getPath().get(0).getFieldName();
+            String targetType = ife.getTargetType().getSimpleName();
+            response.put("message", "Invalid value for field '" + fieldName + "'. Expected type: " + targetType);
+        } else {
+            response.put("message", "Invalid request format. Please check data types.");
+        }
+
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, Object>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", HttpStatus.METHOD_NOT_ALLOWED.value());
+        response.put("message", "HTTP method not supported: " + ex.getMethod());
+
+        return new ResponseEntity<>(response, HttpStatus.METHOD_NOT_ALLOWED);
+    }
+
+    @ExceptionHandler(NoHandlerFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNoHandlerFound(NoHandlerFoundException ex) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("timestamp", LocalDateTime.now());
+        response.put("status", HttpStatus.NOT_FOUND.value());
+        response.put("message", "Endpoint not found: " + ex.getRequestURL());
+        return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+    }
+
 
     /**
      * Handles all other uncaught exceptions.
